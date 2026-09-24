@@ -47,6 +47,63 @@ This project is deployed using [Vercel](https://vercel.com). The project is alre
 > [!CAUTION]
 > If you need to update deployment settings (e.g., environment variables, build configuration, domain setup), please contact the **website maintainers/webmaster**. Do not commit secrets into the repository.
 
+## Authentication (Supabase)
+
+The site includes an auth foundation built on [Supabase](https://supabase.com)
+(Supabase Auth + Postgres), laying the groundwork for the member
+dashboard/command center. It provides email/password signup ("Apply"), login,
+logout, a role hierarchy, and a protected `/applications` placeholder page.
+
+### Roles
+
+Roles progress `applicant → pnm → active → officer` and live in a `profiles`
+table (default `applicant`). Actives/officers can self-register by entering a
+valid **invite code** at signup, which elevates their role automatically.
+Officers can also promote users manually from the Supabase dashboard.
+
+### Environment variables
+
+Copy `.env.example` to `.env.local` and fill in the values from your Supabase
+project (Supabase dashboard → Project Settings → API):
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon/public key |
+
+> [!IMPORTANT]
+> For deployment, these two variables must be added to the **Vercel** project
+> settings by the webmaster. `.env.local` is gitignored — never commit secrets.
+
+### Database setup
+
+Run the SQL migration once against your Supabase project:
+
+1. Open the Supabase dashboard → **SQL Editor**.
+2. Paste the contents of [`supabase/migrations/0001_auth_profiles.sql`](supabase/migrations/0001_auth_profiles.sql) and run it.
+
+This creates the `profiles` and `invite_codes` tables, a signup trigger that
+auto-creates a profile (and applies invite codes), and Row Level Security
+policies.
+
+### Creating invite codes
+
+In the Supabase dashboard, add rows to the `invite_codes` table (or use the
+commented example at the bottom of the migration). Each code has a
+`role_granted` (e.g. `active` or `officer`), an `active` flag, and an optional
+`max_uses` limit. Share codes with brothers so they can self-register at
+elevated roles.
+
+### Configuring email confirmation
+
+By default Supabase may require email confirmation before login. Configure this
+under Supabase dashboard → **Authentication → Email** to match your chapter's
+preference.
+
 ### Linting
 
 Check the codebase with ESLint:
@@ -115,6 +172,7 @@ This project does not currently specify a license. If you plan to use this code,
 
 ## Future Work
 
-* Authentication and role-based access
-* Database-backed features (e.g., rushee applications, activity tracking)
+* Application form + submission storage for applicants
+* Voting / review tools for actives and officers on the `/applications` dashboard
+* Admin UI for managing roles and invite codes (currently done via the Supabase dashboard)
 * Expanded content management tools

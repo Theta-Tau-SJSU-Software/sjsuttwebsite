@@ -225,7 +225,7 @@ export default function BrothersPage() {
                     <BrotherCard
                       name={active.name}
                       image={active.image}
-                      hoverImage={active.hoverImage}
+                      hoverImage={(active as { hoverImage?: string }).hoverImage}
                       major={active.major}
                       class={active.class}
                     />

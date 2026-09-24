@@ -5,14 +5,37 @@ import Image from "next/image";
 import { useState, useEffect } from "react";
 import logo from "../../public/images/logo.png";
 import { useRouter, usePathname } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { logoutAction } from "@/app/auth/actions";
 
 const NAV_ITEMS = ["about", "brothers", "rush", "FAQ", "careers", "sponsorship"];
 
 const Navbar: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showNav, setShowNav] = useState(true);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+
+  // subscribe to Supabase auth state so the nav reflects login/logout
+  useEffect(() => {
+    const supabase = createClient();
+
+    supabase.auth.getUser().then(({ data }) => {
+      setUserEmail(data.user?.email ?? null);
+      setAuthReady(true);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email ?? null);
+      setAuthReady(true);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   // toggle mobile menu
   const toggleMenu = () => setMenuOpen(!menuOpen);
@@ -98,13 +121,37 @@ const Navbar: React.FC = () => {
               </li>
             );
           })}
-          <li className="relative group">
-            <Link href="#" className="px-4 py-2 bg-[#e2e8f0] text-[#94a3b8] rounded-full pointer-events-none cursor-not-allowed">
-              Apply
-            </Link>
-            <span className="absolute top-full text-center whitespace-nowrap left-1/2 -translate-x-1/2 mb-2 p-2 rounded-md text-xs text-white bg-gray-700 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-              Apply soon
-            </span>
+          <li className="flex items-center gap-6">
+            {!authReady ? null : userEmail ? (
+              <>
+                <Link
+                  href="/applications"
+                  onClick={() => setMenuOpen(false)}
+                  className="hover:text-[#fecb33]"
+                  title={userEmail}
+                >
+                  Dashboard
+                </Link>
+                <form action={logoutAction}>
+                  <button type="submit" className="hover:text-[#fecb33] cursor-pointer">
+                    Logout
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setMenuOpen(false)} className="hover:text-[#fecb33]">
+                  Login
+                </Link>
+                <Link
+                  href="/signup"
+                  onClick={() => setMenuOpen(false)}
+                  className="text-[#fecb33] hover:text-white"
+                >
+                  Apply
+                </Link>
+              </>
+            )}
           </li>
         </ul>
 
@@ -144,11 +191,47 @@ const Navbar: React.FC = () => {
                     </li>
                   );
                 })}
-                <li>
-                  <Link href="#" className="px-4 py-2 bg-[#e2e8f0] text-[#94a3b8] rounded-full pointer-events-none cursor-not-allowed">
-                    Apply
-                  </Link>
-                </li>
+                {!authReady ? null : userEmail ? (
+                  <>
+                    <li>
+                      <Link
+                        href="/applications"
+                        onClick={() => setMenuOpen(false)}
+                        className="hover:text-[#fecb33]"
+                      >
+                        Dashboard
+                      </Link>
+                    </li>
+                    <li>
+                      <form action={logoutAction}>
+                        <button type="submit" className="hover:text-[#fecb33] cursor-pointer">
+                          Logout
+                        </button>
+                      </form>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <Link
+                        href="/login"
+                        onClick={() => setMenuOpen(false)}
+                        className="hover:text-[#fecb33]"
+                      >
+                        Login
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/signup"
+                        onClick={() => setMenuOpen(false)}
+                        className="text-[#fecb33] hover:text-white"
+                      >
+                        Apply
+                      </Link>
+                    </li>
+                  </>
+                )}
               </ul>
             </div>
           </>
