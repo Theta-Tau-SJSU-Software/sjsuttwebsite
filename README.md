@@ -104,6 +104,54 @@ By default Supabase may require email confirmation before login. Configure this
 under Supabase dashboard → **Authentication → Email** to match your chapter's
 preference.
 
+## Internal Dashboard & Bid Night
+
+Once logged in, members land on `/applications` — a dashboard shell with a left
+sidebar (Overview, My Application, and Bid Night for actives). It is backed by a
+second migration and a Supabase Storage bucket.
+
+### Database & storage setup (run once)
+
+1. Ensure `supabase/migrations/0001_auth_profiles.sql` has already been run.
+2. In the Supabase SQL Editor, paste and run
+   [`supabase/migrations/0002_bidnight.sql`](supabase/migrations/0002_bidnight.sql).
+   This adds the `good_standing` and `is_eboard` columns to `profiles`, the
+   `rushees` and `rushee_votes` tables, Row Level Security policies, the
+   `get_rushee_results` / `get_rushee_vote_details` RPCs, and creates the private
+   `rushee-photos` Storage bucket with its access policies.
+
+> [!NOTE]
+> The migration creates the `rushee-photos` bucket via SQL. If your project
+> restricts bucket creation from SQL, create a **private** bucket named
+> `rushee-photos` manually (Dashboard → Storage) — the policies in the migration
+> will still apply.
+
+### How it works
+
+* **My Application** (`/applications/my-application`) — any logged-in user can
+  submit/edit a rushee application (name, year, major, bio, photo). Photos upload
+  to the private `rushee-photos` bucket; the catalogue displays them via
+  short-lived signed URLs.
+* **Bid Night** (`/applications/bid-night`) — active brothers and officers see a
+  catalogue of rushee cards. Members **in good standing** cast one vote per
+  rushee (Yes / No / Abstain) and may change it while that rushee's voting is
+  open. Percentages are computed as `yes / (yes + no)`; abstains are shown but
+  excluded from the percentage.
+* **Results** — only **executive board** members (`is_eboard = true`) see the
+  aggregated tallies, percentages, and the who-voted-what breakdown. Regular
+  actives see only their own selection.
+
+### Managing standing, eboard, and voting rounds
+
+These are managed by officers in the Supabase dashboard (the app intentionally
+does not let users change their own role/standing):
+
+| Field / action | Where | Notes |
+| --- | --- | --- |
+| `profiles.good_standing` | `profiles` table | Set `true` to let an active vote. |
+| `profiles.is_eboard` | `profiles` table | Set `true` for eboard (sees results). Subset of officers. |
+| Open/close voting | `rushees.status` | `submitted` → `voting_open` to allow votes; `voting_closed` to lock. |
+
 ### Linting
 
 Check the codebase with ESLint:
@@ -172,7 +220,7 @@ This project does not currently specify a license. If you plan to use this code,
 
 ## Future Work
 
-* Application form + submission storage for applicants
-* Voting / review tools for actives and officers on the `/applications` dashboard
-* Admin UI for managing roles and invite codes (currently done via the Supabase dashboard)
+* Admin UI for managing roles, standing, eboard, invite codes, and voting rounds (currently done via the Supabase dashboard)
+* Rushee decision workflow (advance/reject) built on the bid-night results
+* Notifications / email on application status changes
 * Expanded content management tools
