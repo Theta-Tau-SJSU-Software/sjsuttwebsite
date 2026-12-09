@@ -13,7 +13,7 @@ This repository contains the source for Theta Tau's San José State University c
 
 ### Prerequisites
 
-* Node.js 18.17 or newer
+* Node.js 18.18 or newer (20 LTS recommended)
 * npm 10 or newer (or an alternative package manager)
 
 ### Installation
@@ -21,8 +21,8 @@ This repository contains the source for Theta Tau's San José State University c
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/your-org/sjsu-seo-tt-website.git
-cd sjsu-seo-tt-website
+git clone https://github.com/Theta-Tau-SJSU-Software/sjsuttwebsite.git
+cd sjsuttwebsite
 npm install
 ```
 
@@ -65,16 +65,18 @@ sjsuttwebsite/
 │   ├── companies/       # Company logos
 │   ├── headshots/       # Member photos
 │   ├── images/          # Event/gallery images
-│   └── *.svg/png        # Icons and misc assets
+│   └── faq.json         # FAQ content (imported by the FAQ page at build time)
 ├── src/
 │   ├── app/             # Next.js App Router pages
 │   │   ├── FAQ/
 │   │   ├── brothers/
 │   │   ├── careers/
 │   │   ├── rush/
+│   │   ├── sponsorship/
 │   │   ├── globals.css
 │   │   ├── layout.tsx
 │   │   └── page.tsx
+│   ├── hooks/           # Shared React hooks (scroll-reveal animations)
 │   └── components/      # Reusable UI
 │       ├── BrotherCard.tsx
 │       ├── Carousel.tsx

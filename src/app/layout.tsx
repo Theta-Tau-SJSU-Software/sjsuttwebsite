@@ -10,8 +10,12 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Theta Tau @ SJSU",
-  description: "Created by Theta Tau Actives!",
+  title: {
+    default: "Theta Tau @ SJSU",
+    template: "%s | Theta Tau @ SJSU",
+  },
+  description:
+    "Theta Tau, Omega Epsilon Chapter: the premier professional co-ed engineering fraternity at San José State University.",
 };
 
 export default function RootLayout({
@@ -21,12 +25,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      {/* Next.js will automatically inject your <head> elements here */}
       <body className={`${geistSans.variable} font-sans antialiased`}>
         <Navbar />
-        <main style={{ paddingTop: 'var(--navbar-height)' }}>
-          {children}
-        </main>
+        <main>{children}</main>
         <Footer />
       </body>
     </html>
