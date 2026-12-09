@@ -1,3 +1,5 @@
+"use client";
+
 import Image from "next/image";
 import { useState } from "react";
 
@@ -24,7 +26,7 @@ export default function BrotherCard({
   const cleanHoverImage = hoverImage ? hoverImage.replace(/^\./, "") : undefined;
 
   return (
-    <div className="bg-[#18181a] shadow-lg flex flex-col items-center p-4 pt-8">
+    <div className="h-full bg-[#18181a] shadow-lg flex flex-col items-center p-4 pt-8">
       <div className="w-60 h-60 relative mb-4 overflow-hidden group">
         <Image
           src={baseError ? fallbackImage : cleanImage}
@@ -32,9 +34,8 @@ export default function BrotherCard({
           fill
           className={`border-2 border-[#e4e4e4] object-cover object-center transition-opacity duration-300
             ${cleanHoverImage && !hoverError ? "group-hover:opacity-0" : ""}`}
-          quality={100}
-          priority
-          sizes="(max-width: 768px) 100vw, 600px"
+          quality={90}
+          sizes="240px"
           onError={() => setBaseError(true)}
         />
 
@@ -44,16 +45,15 @@ export default function BrotherCard({
             alt={`${name} (hover)`}
             fill
             className="border-2 border-[#e4e4e4] object-cover object-center opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            quality={100}
-            priority
-            sizes="(max-width: 768px) 100vw, 600px"
+            quality={90}
+            sizes="240px"
             onError={() => setHoverError(true)}
           />
         )}
       </div>
 
-      <div className="w-full flex flex-col items-start">
-        <h2 className="text-xl font-thin text-white">{name}</h2>
+      <div className="w-full max-w-60 flex flex-col items-start">
+        <h3 className="text-xl font-thin text-white">{name}</h3>
         <p className="text-[#e4e4e4] text-sm">Major: {major}</p>
         <p className="text-[#e4e4e4] text-sm">Class: {className}</p>
       </div>

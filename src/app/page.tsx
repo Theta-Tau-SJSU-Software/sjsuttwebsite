@@ -1,27 +1,37 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Head from "next/head";
+import dynamic from "next/dynamic";
 import Carousel from "@/components/Carousel";
 import ValueCard from "@/components/ValueCard";
-import CompanyLogoDisplay from "@/components/CompanyLogoDisplay";
 import Image from "next/image";
+
+// three.js is large and browser-only: load the globe on the client, after the page shell.
+const CompanyLogoDisplay = dynamic(() => import("@/components/CompanyLogoDisplay"), {
+    ssr: false,
+    loading: () => (
+        <div className="w-full h-[320px] sm:h-[400px] flex items-center justify-center text-[#787e91] text-sm">
+            Loading companies...
+        </div>
+    ),
+});
+
+const carouselImages = [
+    '/images/s25reveal_v3.jpg',
+    '/images/eboard.JPG',
+    '/images/retreat_1.jpg',
+    '/images/snowboard.jpg',
+    '/images/sled.jpg',
+    '/images/gmerica.jpg',
+    '/images/basketball.jpg',
+    '/images/hike.jpg',
+    '/images/beach.jpg',
+];
+
+const fadeDistance = 300; // px of scrolling over which the hero text fades out
 
 export default function Home() {
     const [scrollY, setScrollY] = useState(0);
-
-    const carouselImages = [
-        './images/s25reveal_v3.jpg',
-        './images/eboard.JPG',
-        './images/retreat_1.jpg',
-        './images/snowboard.jpg',
-        './images/sled.jpg',
-        './images/gmerica.jpg',
-        './images/basketball.jpg',
-        './images/hike.jpg',
-        './images/beach.jpg',
-
-    ];
 
     useEffect(() => {
         // if URL is "/#about" (or has any "#about"), scroll there
@@ -36,44 +46,41 @@ export default function Home() {
     }, []);
 
     useEffect(() => {
-        const onScroll = () => setScrollY(window.scrollY);
+        // Only the hero uses scrollY, and it is invisible past `fadeDistance`, so stop
+        // re-rendering the whole page on every scroll event once it has faded out.
+        let frame = 0;
+        const onScroll = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => setScrollY(Math.min(window.scrollY, fadeDistance + 1)));
+        };
+        onScroll();
         window.addEventListener('scroll', onScroll, { passive: true });
-        return () => window.removeEventListener('scroll', onScroll);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', onScroll);
+        };
     }, []);
 
+    // Reveal each section once, the first time it scrolls into view.
     useEffect(() => {
-        const observerOptions = {
-            threshold: 0.1,
-            rootMargin: '0px 0px -100px 0px'
-        };
-
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    entry.target.classList.toggle('animate-in', entry.isIntersecting)
+                    entry.target.classList.add('animate-in');
+                    observer.unobserve(entry.target);
                 }
-                entry.target.classList.toggle('animate-in', entry.isIntersecting);
             });
-        }, observerOptions);
+        }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
 
-        const elements = document.querySelectorAll('.fade-in-section');
-        elements.forEach(el => observer.observe(el));
-
+        document.querySelectorAll('.home-section').forEach(el => observer.observe(el));
         return () => observer.disconnect();
     }, []);
 
-    const fadeDistance = 300; // tweak to taste
     const heroOpacity = 1 - Math.min(scrollY / fadeDistance, 1);
 
     return (
         <>
-            <Head>
-                <title>Theta Tau - SJSU</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <link rel="shortcut icon" href="/images/logo.png" type="image/x-icon" />
-            </Head>
-
-            <section className="relative flex flex-col justify-start pt-95 min-h-[80vh] md:min-h-screen font-sans overflow-hidden">
+            <section className="relative flex flex-col justify-start pt-[30vh] md:pt-[36vh] min-h-[calc(80vh-var(--navbar-height))] md:min-h-[calc(100vh-var(--navbar-height))] font-sans overflow-hidden">
                 <div className="fixed inset-0 -z-20">
                     <Image
                         src="/images/group.jpg"
@@ -88,7 +95,7 @@ export default function Home() {
                 <div className="fixed inset-0 -z-10 bg-black/60 pointer-events-none" />
 
                 <div
-                    className="relative z-0 max-w-[1100px] px-5 sm:px-8 md:px-12 lg:px-20 pt-2 sm:pt-4 md:pt-6 lg:pt-8 transition-transform duration-75 text-left"
+                    className="relative z-0 w-full max-w-[1100px] mx-auto px-4 pt-2 sm:pt-4 md:pt-6 lg:pt-8 transition-transform duration-75 text-left"
                     style={{
                         transform: `translateY(${scrollY * 0.5}px)`,
                         opacity: heroOpacity,
@@ -104,7 +111,7 @@ export default function Home() {
                         <br />Fraternity at San José State
                     </p>
                 </div>
-                <div className="absolute bottom-6 md:bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
+                <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 animate-bounce" aria-hidden="true" style={{ opacity: heroOpacity }}>
                     <svg className="w-5 h-5 md:w-6 md:h-6 text-white opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
                     </svg>
@@ -112,7 +119,7 @@ export default function Home() {
             </section>
 
             <section id="about" className="min-h-[300px] flex items-center bg-[#141416] text-white py-10 pb-32">
-                <div className="max-w-[1100px] mx-auto px-4 w-full fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 w-full home-section">
                     <div className="flex flex-col md:flex-row items-center justify-between gap-8 pt-8">
                         <div className="flex-1 w-full md:max-w-[50%] text-left slide-in-left">
                             <div className="grid grid-rows-[40px_auto]">
@@ -126,14 +133,14 @@ export default function Home() {
                             </div>
                         </div>
                         <div className="flex-1 w-full md:max-w-[50%] slide-in-right">
-                            <Carousel images={carouselImages} />
+                            <Carousel images={carouselImages} altPrefix="Theta Tau chapter photo" />
                         </div>
                     </div>
                 </div>
             </section>
 
             <section className="py-4 bg-[#18181a] pb-32">
-                <div className="max-w-6xl mx-auto px-4 fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 home-section">
                     <div className="flex flex-col md:flex-row items-center justify-between gap-8 pt-8">
                         <div className="flex-1 w-full md:max-w-[50%] text-left slide-in-left">
                             <div className="grid grid-rows-[40px_auto]">
@@ -143,12 +150,12 @@ export default function Home() {
                                 <p className="text-[#787e91] text-base">
                                     We strive to provide our brothers with the resources they need to accomplish their professional goals,
                                     and further their careers. Whether it&rsquo;s through recruiter mock interviews, resume workshops, or networking
-                                    opportunities, the Omega Epsilon Chapter of Theta Tau here at San Jose State is committed to providing the best
+                                    opportunities, the Omega Epsilon Chapter of Theta Tau here at San José State is committed to providing the best
                                     tools and support for our brothers to succeed in their professional endeavors.
                                 </p>
                             </div>
                         </div>
-                        <div className="flex-1 w-full md:max-w-[100%] slide-in-right">
+                        <div className="flex-1 w-full slide-in-right">
                             <CompanyLogoDisplay />
                         </div>
                     </div>
@@ -157,9 +164,9 @@ export default function Home() {
 
             {/* Our Values Section */}
             <section className="py-16 pb-32 bg-[#141416]">
-                <div className="max-w-6xl mx-auto px-4 fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 home-section">
                     <div className="flex flex-col gap-8">
-                        <h1 className="text-[#fecb33] font-thin text-2xl mb-4 text-center">OUR VALUES</h1>
+                        <h2 className="text-[#fecb33] font-thin text-2xl mb-4 text-center">OUR VALUES</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             <div className="value-card-animation flex flex-col items-center p-8 bg-[#141416] rounded-lg shadow-lg hover:shadow-2xl hover:scale-105 transition-all duration-300">
                                 <p className="text-5xl font-bold text-[#e4e4e4] mb-4">01.</p>
@@ -194,9 +201,9 @@ export default function Home() {
 
             {/* Brotherhood Section */}
             <section className="py-12 pb-32 bg-[#18181a]">
-                <div className="max-w-6xl mx-auto px-4 fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 home-section">
                     <div className="flex flex-col gap-8">
-                        <h1 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">BROTHERHOOD</h1>
+                        <h2 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">BROTHERHOOD</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             <div className="stagger-animation">
                                 <ValueCard
@@ -216,8 +223,7 @@ export default function Home() {
                                 <ValueCard
                                     frontImage="/images/fam2.jpg"
                                     title="Families"
-                                    description="Our chapter is broken up into four families, each descending from a founding brother of Omega Epsilon Chapter.
-                                Each family provides a closer-knit community for brothers to connect and bond with."
+                                    description="Our chapter is broken up into four families, each descending from a founding brother of Omega Epsilon Chapter. Each family provides a closer-knit community for brothers to connect and bond with."
                                 />
                             </div>
                         </div>
@@ -227,9 +233,9 @@ export default function Home() {
 
             {/* Professionalism Section */}
             <section className="py-12 pb-32 bg-[#141416]">
-                <div className="max-w-6xl mx-auto px-4 fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 home-section">
                     <div className="flex flex-col gap-8">
-                        <h1 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">PROFESSIONALISM</h1>
+                        <h2 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">PROFESSIONALISM</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             <div className="stagger-animation">
                                 <ValueCard
@@ -259,9 +265,9 @@ export default function Home() {
 
             {/* Community Service Section */}
             <section className="py-12 pb-32 bg-[#18181a]">
-                <div className="max-w-6xl mx-auto px-4 fade-in-section opacity-0">
+                <div className="max-w-[1100px] mx-auto px-4 home-section">
                     <div className="flex flex-col gap-8">
-                        <h1 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">COMMUNITY SERVICE</h1>
+                        <h2 className="text-[#fecb33] font-thin text-2xl mb-4 slide-in-left">COMMUNITY SERVICE</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             <div className="stagger-animation">
                                 <ValueCard
@@ -290,17 +296,7 @@ export default function Home() {
             </section>
 
             <style jsx>{`
-            @keyframes fadeInUp {
-                from {
-                    opacity: 0;
-                    transform: translateY(30px);
-                }
-                to {
-                    opacity: 1;
-                    transform: translateY(0);
-                }
-            }
-
+            /* fadeInUp keyframes and .animate-fade-in-up live in globals.css */
             @keyframes slideInLeft {
                 from {
                     opacity: 0;
@@ -323,15 +319,6 @@ export default function Home() {
                 }
             }
 
-            @keyframes fadeIn {
-                from {
-                    opacity: 0;
-                }
-                to {
-                    opacity: 1;
-                }
-            }
-
             @keyframes scaleIn {
                 from {
                     opacity: 0;
@@ -342,45 +329,27 @@ export default function Home() {
                     transform: scale(1);
                 }
             }
-            
-            .animate-fade-in-up {
-                opacity: 0;
-                animation: fadeInUp 1.2s ease-out forwards;
-            }
-            
-            .animation-delay-800 {
-                animation-delay: 0.8s;
-            }
-            
-            .animation-delay-1200 {
-                animation-delay: 1.2s;
-            }
 
-            .fade-in-section {
+            .home-section {
                 opacity: 0;
                 transition: opacity 0.6s ease-out;
             }
 
-            .fade-in-section.animate-in {
-                opacity: 1 !important;
+            .home-section.animate-in {
+                opacity: 1;
             }
 
+            /* Child animations wait until their section scrolls into view. */
             .slide-in-left {
                 opacity: 0;
                 animation: slideInLeft 0.8s ease-out forwards;
+                animation-play-state: paused;
             }
 
             .slide-in-right {
                 opacity: 0;
                 animation: slideInRight 0.8s ease-out forwards;
-            }
-
-            .animate-in .slide-in-left {
-                animation-play-state: running;
-            }
-
-            .animate-in .slide-in-right {
-                animation-play-state: running;
+                animation-play-state: paused;
             }
 
             .value-card-animation {
@@ -389,26 +358,17 @@ export default function Home() {
                 animation-play-state: paused;
             }
 
-            .animate-in .value-card-animation {
-                animation-play-state: running;
-            }
-
             .stagger-animation {
                 opacity: 0;
                 animation: fadeInUp 0.6s ease-out forwards;
                 animation-play-state: paused;
             }
 
+            .animate-in .slide-in-left,
+            .animate-in .slide-in-right,
+            .animate-in .value-card-animation,
             .animate-in .stagger-animation {
                 animation-play-state: running;
-            }
-
-            @media (prefers-reduced-motion: reduce) {
-                *, *::before, *::after {
-                    animation-duration: 0.01ms !important;
-                    animation-iteration-count: 1 !important;
-                    transition-duration: 0.01ms !important;
-                }
             }
         `}</style>
         </>

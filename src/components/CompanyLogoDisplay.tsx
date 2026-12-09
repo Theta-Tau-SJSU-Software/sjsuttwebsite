@@ -57,31 +57,34 @@ const logos = [
 
 const CompanyLogoDisplay = () => {
   const mountRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const frameRef = useRef<number | null>(null);
   const globeRef = useRef<THREE.Mesh | null>(null);
   const isDragging = useRef(false);
+  // True once a press has moved far enough to count as a drag (suppresses the click that follows).
+  const didDrag = useRef(false);
+  const dragStart = useRef({ x: 0, y: 0 });
   const previousMousePosition = useRef({ x: 0, y: 0 });
   const rotationSpeed = useRef({ x: 0.003, y: 0 });
   const [hoveredLogo, setHoveredLogo] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    console.log("🏁 CompanyLogoDisplay mounted, mountRef:", mountRef.current);
     if (!mountRef.current) {
       return;
     }
 
     let cleanupFunction: (() => void) | null = null;
-    let timeoutId: NodeJS.Timeout | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let initFrame: number | null = null;
+    let disposed = false;
 
     // Wait for container to have dimensions
     const checkDimensions = () => {
       if (mountRef.current && mountRef.current.clientWidth > 0 && mountRef.current.clientHeight > 0) {
         // Use requestAnimationFrame to ensure browser has painted
-        requestAnimationFrame(() => {
-          console.log("▶️ about to initialize scene");
+        initFrame = requestAnimationFrame(() => {
+          if (disposed) return;
           cleanupFunction = initializeScene();
         });
       } else {
@@ -97,7 +100,6 @@ const CompanyLogoDisplay = () => {
 
       // Scene setup
       const scene = new THREE.Scene();
-      sceneRef.current = scene;
 
       // Camera setup
       const camera = new THREE.PerspectiveCamera(
@@ -119,7 +121,7 @@ const CompanyLogoDisplay = () => {
         alpha: true 
       });
       renderer.setSize(mountElement.clientWidth, mountElement.clientHeight);
-      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setClearColor(0x000000, 0);
       mountElement.appendChild(renderer.domElement);
       rendererRef.current = renderer;
@@ -205,7 +207,7 @@ const CompanyLogoDisplay = () => {
             logoMaterial.needsUpdate = true;
             
             loadedCount++;
-            if (loadedCount === logos.length) {
+            if (loadedCount === logos.length && !disposed) {
               setIsLoading(false);
             }
           },
@@ -217,7 +219,7 @@ const CompanyLogoDisplay = () => {
             logoMaterial.opacity = 0.5;
             
             loadedCount++;
-            if (loadedCount === logos.length) {
+            if (loadedCount === logos.length && !disposed) {
               setIsLoading(false);
             }
           }
@@ -249,7 +251,9 @@ const CompanyLogoDisplay = () => {
         if (intersects.length > 0) {
           const hoveredObject = intersects[0].object as THREE.Mesh;
           if (hoveredObject.userData.name) {
-            setHoveredLogo(hoveredObject.userData.name);
+            setHoveredLogo((current) =>
+              current === hoveredObject.userData.name ? current : hoveredObject.userData.name
+            );
             mountElement.style.cursor = 'pointer';
             
             // Scale up hovered logo
@@ -262,7 +266,7 @@ const CompanyLogoDisplay = () => {
       };
 
       const handleClick = (event: MouseEvent) => {
-        if (!mountElement || isDragging.current) return;
+        if (!mountElement || didDrag.current) return;
         const rect = mountElement.getBoundingClientRect();
         mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -274,13 +278,15 @@ const CompanyLogoDisplay = () => {
           const clickedObject = intersects[0].object as THREE.Mesh;
           const logoData = logos[clickedObject.userData.index];
           if (logoData.url) {
-            window.open(logoData.url, '_blank');
+            window.open(logoData.url, '_blank', 'noopener,noreferrer');
           }
         }
       };
 
       const handleMouseDown = (event: MouseEvent) => {
         isDragging.current = true;
+        didDrag.current = false;
+        dragStart.current = { x: event.clientX, y: event.clientY };
         previousMousePosition.current = {
           x: event.clientX,
           y: event.clientY
@@ -293,6 +299,13 @@ const CompanyLogoDisplay = () => {
 
       const handleDragMove = (event: MouseEvent) => {
         if (!isDragging.current || !globeRef.current) return;
+
+        if (
+          Math.abs(event.clientX - dragStart.current.x) > 4 ||
+          Math.abs(event.clientY - dragStart.current.y) > 4
+        ) {
+          didDrag.current = true;
+        }
 
         const deltaMove = {
           x: event.clientX - previousMousePosition.current.x,
@@ -321,6 +334,7 @@ const CompanyLogoDisplay = () => {
       // Touch events for mobile
       const handleTouchStart = (event: TouchEvent) => {
         isDragging.current = true;
+        didDrag.current = false;
         const touch = event.touches[0];
         previousMousePosition.current = {
           x: touch.clientX,
@@ -328,24 +342,16 @@ const CompanyLogoDisplay = () => {
         };
       };
 
+      // Touch only spins the globe horizontally; `touch-action: pan-y` on the container
+      // leaves vertical swipes to the browser so the page can still scroll past the globe.
       const handleTouchMove = (event: TouchEvent) => {
         if (!isDragging.current || !globeRef.current) return;
-        event.preventDefault();
-        
+
         const touch = event.touches[0];
-        const deltaMove = {
-          x: touch.clientX - previousMousePosition.current.x,
-          y: touch.clientY - previousMousePosition.current.y
-        };
+        const deltaX = touch.clientX - previousMousePosition.current.x;
 
-        rotationSpeed.current = {
-          x: deltaMove.x * 0.005,
-          y: deltaMove.y * 0.005
-        };
-
-        globeRef.current.rotation.y += deltaMove.x * 0.005;
-        globeRef.current.rotation.x += deltaMove.y * 0.005;
-        globeRef.current.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, globeRef.current.rotation.x));
+        rotationSpeed.current = { x: deltaX * 0.005, y: 0 };
+        globeRef.current.rotation.y += deltaX * 0.005;
 
         previousMousePosition.current = {
           x: touch.clientX,
@@ -364,14 +370,23 @@ const CompanyLogoDisplay = () => {
       mountElement.addEventListener('mouseup', handleMouseUp);
       mountElement.addEventListener('mouseleave', handleMouseUp);
       mountElement.addEventListener('mousemove', handleDragMove);
-      mountElement.addEventListener('touchstart', handleTouchStart);
-      mountElement.addEventListener('touchmove', handleTouchMove);
+      mountElement.addEventListener('touchstart', handleTouchStart, { passive: true });
+      mountElement.addEventListener('touchmove', handleTouchMove, { passive: true });
       mountElement.addEventListener('touchend', handleTouchEnd);
+      mountElement.addEventListener('touchcancel', handleTouchEnd);
+
+      // Only render while the globe is on screen.
+      let onScreen = true;
+      const visibilityObserver = new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+      });
+      visibilityObserver.observe(mountElement);
 
       // Animation
       const animate = () => {
         frameRef.current = requestAnimationFrame(animate);
-        
+        if (!onScreen) return;
+
         if (globeRef.current) {
           // Apply rotation with momentum
           if (!isDragging.current) {
@@ -426,6 +441,7 @@ const CompanyLogoDisplay = () => {
           mountElement.removeEventListener('touchstart', handleTouchStart);
           mountElement.removeEventListener('touchmove', handleTouchMove);
           mountElement.removeEventListener('touchend', handleTouchEnd);
+          mountElement.removeEventListener('touchcancel', handleTouchEnd);
           mountElement.removeChild(renderer.domElement);
         }
         
@@ -468,6 +484,7 @@ const CompanyLogoDisplay = () => {
         renderer.dispose();
         window.removeEventListener('resize', handleResize);
         resizeObserver.disconnect();
+        visibilityObserver.disconnect();
       };
     };
 
@@ -476,8 +493,12 @@ const CompanyLogoDisplay = () => {
 
     // Cleanup function
     return () => {
+      disposed = true;
       if (timeoutId) {
         clearTimeout(timeoutId);
+      }
+      if (initFrame !== null) {
+        cancelAnimationFrame(initFrame);
       }
       if (cleanupFunction) {
         cleanupFunction();
@@ -496,8 +517,10 @@ const CompanyLogoDisplay = () => {
       <div className="relative">
         <div 
           ref={mountRef} 
-          className="w-full h-[400px] rounded-lg select-none"
-          style={{ imageRendering: 'auto', userSelect: 'none' }}
+          className="w-full h-[320px] sm:h-[400px] rounded-lg select-none"
+          style={{ userSelect: 'none', touchAction: 'pan-y' }}
+          role="img"
+          aria-label={`Globe of companies where our brothers have worked: ${logos.map((l) => l.alt).join(', ')}`}
         />
         {isLoading && (
           <div className="absolute inset-0 flex items-center justify-center">
@@ -510,7 +533,7 @@ const CompanyLogoDisplay = () => {
           </div>
         )}
         <div className="absolute bottom-4 right-4 bg-black/60 backdrop-blur-sm px-3 py-1 rounded-full pointer-events-none">
-          <p className="text-xs text-gray-300">Drag to rotate • Click to visit</p>
+          <p className="text-xs text-gray-300">Drag to rotate • Tap a logo to visit</p>
         </div>
       </div>
     </div>
