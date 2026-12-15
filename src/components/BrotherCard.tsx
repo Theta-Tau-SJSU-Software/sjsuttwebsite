@@ -22,6 +22,9 @@ export default function BrotherCard({
   const [hoverError, setHoverError] = useState(false);
 
   const fallbackImage = "/headshots/no_photo_available.jpg";
+  // Photos use object-cover in a 240px square, so a 16:9 headshot is drawn ~427px wide.
+  // `sizes` must cover that rendered width or the browser downloads too small a file.
+  const HEADSHOT_SIZES = "430px";
   const cleanImage = image.replace(/^\./, "");
   const cleanHoverImage = hoverImage ? hoverImage.replace(/^\./, "") : undefined;
 
@@ -34,8 +37,8 @@ export default function BrotherCard({
           fill
           className={`border-2 border-[#e4e4e4] object-cover object-center transition-opacity duration-300
             ${cleanHoverImage && !hoverError ? "group-hover:opacity-0" : ""}`}
-          quality={90}
-          sizes="240px"
+          quality={100}
+          sizes={HEADSHOT_SIZES}
           onError={() => setBaseError(true)}
         />
 
@@ -45,8 +48,8 @@ export default function BrotherCard({
             alt={`${name} (hover)`}
             fill
             className="border-2 border-[#e4e4e4] object-cover object-center opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            quality={90}
-            sizes="240px"
+            quality={100}
+            sizes={HEADSHOT_SIZES}
             onError={() => setHoverError(true)}
           />
         )}

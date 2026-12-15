@@ -20,6 +20,9 @@ export default function OfficerCard({
 }: Officer) {
   const [hasError, setHasError] = useState(false);
   const fallbackImage = "/headshots/no_photo_available.jpg";
+  // Photos use object-cover in a 240px square, so a 16:9 headshot is drawn ~427px wide.
+  // `sizes` must cover that rendered width or the browser downloads too small a file.
+  const HEADSHOT_SIZES = "430px";
   const cleanImage = image.replace(/^\./, "");
 
   return (
@@ -31,8 +34,8 @@ export default function OfficerCard({
             alt={name}
             fill
             className="border-2 border-[#e4e4e4] object-cover object-center"
-            quality={90}
-            sizes="240px"
+            quality={100}
+            sizes={HEADSHOT_SIZES}
             onError={() => setHasError(true)}
           />
         ) : (
@@ -41,8 +44,8 @@ export default function OfficerCard({
             alt="No photo available"
             fill
             className="border-2 border-[#e4e4e4] object-cover object-center"
-            quality={90}
-            sizes="240px"
+            quality={100}
+            sizes={HEADSHOT_SIZES}
           />
         )}
       </div>
