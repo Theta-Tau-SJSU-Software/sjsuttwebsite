@@ -39,7 +39,7 @@ const ValueCard: React.FC<FlipCardProps> = ({ frontImage, title, description }) 
             src={frontImage}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 360px"
+            sizes="(max-width: 768px) 100vw, 640px"
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />
           <div className="absolute bottom-0 w-full bg-black/50 p-4 text-white text-center group-hover:text-[#fecb33] transition-colors duration-300">
